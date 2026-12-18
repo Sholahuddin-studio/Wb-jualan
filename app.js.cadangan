@@ -1,0 +1,1465 @@
+
+const SUPABASE_URL = "https://wkugeitwvsqsaapxmtkw.supabase.co";
+const SUPABASE_KEY = "sb_publishable_A1jWdP-U1n2nkeApxymjwg_-uDa4jSa";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const DANA = [
+  { id: "saldo_santri", nama: "Saldo Santri" },
+  { id: "tabungan_malang", nama: "Tabungan Malang" },
+  { id: "tabungan_haul_pajada", nama: "Tabungan Haul PAJADA" },
+  { id: "zakat_bangunan", nama: "Zakat Bangunan" },
+  { id: "zakat_mal", nama: "Zakat Mal" }
+];
+
+let userAktif = null;
+let namaAdmin = "Super Admin";
+let halamanAktif = "dashboard";
+let daftarTransaksi = [];
+let daftarSantri = [];
+
+const rupiah = angka =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0
+  }).format(Number(angka || 0));
+
+const tanggalHariIni = () =>
+  new Date().toISOString().slice(0, 10);
+
+function pesan(teks, jenis = "info") {
+  let elemen = document.getElementById("appMessage");
+
+  if (!elemen) {
+    elemen = document.createElement("div");
+    elemen.id = "appMessage";
+    document.body.appendChild(elemen);
+  }
+
+  elemen.textContent = teks;
+  elemen.className = "app-message " + jenis;
+  elemen.style.display = "block";
+
+  setTimeout(() => {
+    elemen.style.display = "none";
+  }, 3500);
+}
+
+/* =========================
+   LOGIN
+========================= */
+
+const loginForm = document.getElementById("loginForm");
+
+if (loginForm) {
+  loginForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    const message = document.getElementById("loginMessage");
+    const button = document.getElementById("loginButton");
+
+    button.disabled = true;
+    button.textContent = "Memeriksa akun...";
+    message.textContent = "";
+
+    try {
+      const { data, error } =
+        await supabaseClient.auth.signInWithPassword({
+          email,
+          password
+        });
+
+      if (error) throw error;
+
+      await tampilkanDashboard(data.user);
+
+    } catch (error) {
+      message.textContent = error.message;
+      message.style.color = "#c0392b";
+      button.disabled = false;
+      button.textContent = "Masuk ke Aplikasi";
+    }
+  });
+}
+
+/* =========================
+   DASHBOARD UTAMA
+========================= */
+
+async function tampilkanDashboard(user) {
+  userAktif = user;
+
+  const { data: profile, error } = await supabaseClient
+    .from("profiles")
+    .select("full_name, role")
+    .eq("id", user.id)
+    .single();
+
+  if (error || !profile || profile.role !== "super_admin") {
+    await supabaseClient.auth.signOut();
+    alert("Akses hanya untuk Super Admin.");
+    location.reload();
+    return;
+  }
+
+  namaAdmin = profile.full_name || "Super Admin";
+
+  document.body.innerHTML = `
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #f1f5fb;
+        color: #172b4d;
+        font-family: Arial, sans-serif;
+      }
+
+      button, input, select, textarea {
+        font-family: inherit;
+      }
+
+      .app {
+        width: 100%;
+        max-width: 520px;
+        min-height: 100vh;
+        margin: auto;
+        padding-bottom: 90px;
+        background: #f5f7fc;
+      }
+
+      .topbar {
+        background: linear-gradient(135deg, #102e65, #2462ad);
+        color: white;
+        padding: 23px 18px 28px;
+        border-radius: 0 0 25px 25px;
+      }
+
+      .topbar-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .brand {
+        font-size: 19px;
+        font-weight: bold;
+        letter-spacing: 1px;
+      }
+
+      .brand-sub {
+        font-size: 10px;
+        opacity: .8;
+        margin-top: 4px;
+        letter-spacing: 1.5px;
+      }
+
+      .admin-info {
+        margin-top: 24px;
+      }
+
+      .admin-info small {
+        opacity: .8;
+      }
+
+      .admin-info h2 {
+        margin: 6px 0;
+        font-size: 21px;
+      }
+
+      .logout-btn {
+        border: 1px solid #ffffff66;
+        color: white;
+        background: #ffffff18;
+        padding: 9px 12px;
+        border-radius: 10px;
+        font-size: 12px;
+      }
+
+      .main {
+        width: 100%;
+        padding: 18px 15px 20px;
+      }
+
+      .page-heading {
+        font-size: 19px;
+        margin: 5px 0 15px;
+        font-weight: bold;
+      }
+
+      .section-heading {
+        font-size: 15px;
+        margin: 22px 0 12px;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px;
+      }
+
+      .stat-card {
+        background: white;
+        border-radius: 15px;
+        padding: 15px 13px;
+        border: 1px solid #e7edf7;
+        box-shadow: 0 4px 14px #163b6810;
+        min-height: 105px;
+      }
+
+      .stat-card small {
+        color: #73829a;
+        font-size: 11px;
+        display: block;
+        line-height: 1.4;
+      }
+
+      .stat-card strong {
+        display: block;
+        margin-top: 11px;
+        font-size: 16px;
+        color: #17477f;
+        overflow-wrap: anywhere;
+      }
+
+      .stat-card.expense strong {
+        color: #c14e5b;
+      }
+
+      .content-card {
+        background: white;
+        border-radius: 16px;
+        padding: 16px;
+        margin-top: 17px;
+        border: 1px solid #e7edf7;
+        box-shadow: 0 4px 14px #163b6808;
+      }
+
+      .content-card h3 {
+        margin: 0 0 13px;
+        font-size: 15px;
+      }
+
+      .muted {
+        color: #8290a5;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+
+      .bottom-nav {
+        position: fixed;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 100%;
+        max-width: 520px;
+        height: 72px;
+        background: white;
+        border-top: 1px solid #e6ebf3;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        z-index: 10;
+        box-shadow: 0 -5px 20px #102e650d;
+      }
+
+      .bottom-item {
+        border: none;
+        background: transparent;
+        color: #8794a8;
+        font-size: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        min-width: 60px;
+        padding: 8px 3px;
+      }
+
+      .bottom-item span {
+        font-size: 20px;
+      }
+
+      .bottom-item.active {
+        color: #17477f;
+        font-weight: bold;
+      }
+
+      .primary-btn {
+        width: 100%;
+        background: #17477f;
+        color: white;
+        border: none;
+        border-radius: 11px;
+        padding: 13px;
+        font-weight: bold;
+        margin: 7px 0;
+      }
+
+      .secondary-btn {
+        background: #edf3fb;
+        color: #17477f;
+        border: 1px solid #d9e5f4;
+        border-radius: 10px;
+        padding: 10px 13px;
+        font-weight: bold;
+      }
+
+      .form-group {
+        margin: 13px 0;
+      }
+
+      .form-group label {
+        display: block;
+        font-size: 12px;
+        font-weight: bold;
+        margin-bottom: 7px;
+        color: #435675;
+      }
+
+      .form-group input,
+      .form-group select,
+      .form-group textarea {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #dce4ef;
+        border-radius: 10px;
+        background: #fbfcff;
+        outline: none;
+        font-size: 14px;
+      }
+
+      .form-group input:focus,
+      .form-group select:focus,
+      .form-group textarea:focus {
+        border-color: #2462ad;
+      }
+
+      .data-item {
+        padding: 13px 0;
+        border-bottom: 1px solid #edf0f5;
+      }
+
+      .data-item:last-child {
+        border-bottom: none;
+      }
+
+      .data-item strong {
+        display: block;
+        font-size: 13px;
+        margin-bottom: 5px;
+      }
+
+      .data-item small {
+        color: #8794a8;
+        font-size: 11px;
+      }
+
+      .amount-in {
+        color: #198754;
+        font-weight: bold;
+      }
+
+      .amount-out {
+        color: #c14e5b;
+        font-weight: bold;
+      }
+
+      .app-message {
+        position: fixed;
+        top: 15px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: calc(100% - 30px);
+        max-width: 480px;
+        padding: 13px;
+        border-radius: 10px;
+        background: #173d70;
+        color: white;
+        z-index: 30;
+        font-size: 13px;
+        box-shadow: 0 5px 20px #0002;
+      }
+
+      .app-message.error {
+        background: #a83242;
+      }
+
+      .app-message.success {
+        background: #18764c;
+      }
+
+      .empty {
+        text-align: center;
+        padding: 25px 10px;
+        color: #8a96a8;
+        font-size: 12px;
+      }
+
+      .filter-row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .filter-row select {
+        flex: 1;
+        min-width: 0;
+        padding: 10px;
+        border: 1px solid #dce4ef;
+        border-radius: 9px;
+        background: white;
+      }
+    </style>
+
+    <div class="app">
+      <header class="topbar">
+        <div class="topbar-line">
+          <div>
+            <div class="brand">✦ PAJADA</div>
+            <div class="brand-sub">SALDO SANTRI PAJADA</div>
+          </div>
+          <button class="logout-btn" id="logoutButton">Keluar ↗</button>
+        </div>
+
+        <div class="admin-info">
+          <small>Selamat datang,</small>
+          <h2>${escapeHTML(namaAdmin)}</h2>
+          <small>${escapeHTML(user.email || "")}</small>
+        </div>
+      </header>
+
+      <main class="main">
+        <div id="pageTitle" class="page-heading">Dashboard</div>
+
+        <section id="pageContent">
+          <div id="statsGrid" class="stats-grid"></div>
+
+          <div class="content-card">
+            <h3>Aktivitas Terbaru</h3>
+            <div id="recentTransactions">
+              <div class="empty">Memuat aktivitas...</div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <nav class="bottom-nav">
+        <button class="bottom-item active" data-page="dashboard">
+          <span>⌂</span>Dashboard
+        </button>
+        <button class="bottom-item" data-page="santri">
+          <span>♙</span>Santri
+        </button>
+        <button class="bottom-item" data-page="transaksi">
+          <span>⇄</span>Transaksi
+        </button>
+        <button class="bottom-item" data-page="laporan">
+          <span>▤</span>Laporan
+        </button>
+      </nav>
+    </div>
+
+    <div id="appMessage" class="app-message" style="display:none"></div>
+  `;
+
+  document.getElementById("logoutButton")
+    .addEventListener("click", async () => {
+      if (!confirm("Yakin ingin keluar dari aplikasi?")) return;
+      await supabaseClient.auth.signOut();
+      location.reload();
+    });
+
+  document.querySelectorAll(".bottom-item").forEach(button => {
+    button.addEventListener("click", () => {
+      bukaHalaman(button.dataset.page);
+    });
+  });
+
+  await muatSemuaData();
+  await tampilkanDashboardUtama();
+}
+
+/* =========================
+   UTILITAS
+========================= */
+
+function escapeHTML(teks) {
+  return String(teks ?? "").replace(/[&<>"']/g, karakter => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[karakter]);
+}
+
+function hitungDana(kategori) {
+  const transaksi = daftarTransaksi.filter(t =>
+    t.category === kategori
+  );
+
+  const pemasukan = transaksi
+    .filter(t => t.transaction_type === "pemasukan")
+    .reduce((total, t) => total + Number(t.amount || 0), 0);
+
+  const pengeluaran = transaksi
+    .filter(t => t.transaction_type === "pengeluaran")
+    .reduce((total, t) => total + Number(t.amount || 0), 0);
+
+  return {
+    pemasukan,
+    pengeluaran,
+    saldo: pemasukan - pengeluaran
+  };
+}
+
+/* =========================
+   AMBIL DATA
+========================= */
+
+async function muatSemuaData() {
+  const [transaksiResult, santriResult] = await Promise.all([
+    supabaseClient
+      .from("transactions")
+      .select("*")
+      .order("transaction_date", { ascending: false }),
+
+    supabaseClient
+      .from("santri")
+      .select("*")
+      .order("nama", { ascending: true })
+  ]);
+
+  if (transaksiResult.error) {
+    pesan("Gagal memuat transaksi: " + transaksiResult.error.message, "error");
+  } else {
+    daftarTransaksi = transaksiResult.data || [];
+  }
+
+  if (santriResult.error) {
+    pesan("Gagal memuat santri: " + santriResult.error.message, "error");
+  } else {
+    daftarSantri = santriResult.data || [];
+  }
+}
+
+/* =========================
+   DASHBOARD
+========================= */
+
+
+async function tampilkanDashboardUtama() {
+  halamanAktif = "dashboard";
+
+  document.getElementById("pageTitle").textContent = "Dashboard";
+
+  const ringkasan = DANA.map(dana => ({
+    nama: dana.nama,
+    hasil: hitungDana(dana.id)
+  }));
+
+  const totalGabungan = ringkasan.reduce(
+    (total, item) => total + item.hasil.saldo,
+    0
+  );
+
+  document.getElementById("pageContent").innerHTML = `
+    ${ringkasan.map(item => `
+      <div class="content-card">
+        <h3>${escapeHTML(item.nama)}</h3>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <small>Pemasukan</small>
+            <strong>${rupiah(item.hasil.pemasukan)}</strong>
+          </div>
+
+          <div class="stat-card expense">
+            <small>Pengeluaran</small>
+            <strong>${rupiah(item.hasil.pengeluaran)}</strong>
+          </div>
+
+          <div class="stat-card">
+            <small>Saldo</small>
+            <strong>${rupiah(item.hasil.saldo)}</strong>
+          </div>
+        </div>
+      </div>
+    `).join("")}
+
+    <div class="content-card">
+      <h3>Total Gabungan Seluruh Dana</h3>
+      <h2>${rupiah(totalGabungan)}</h2>
+      <small>Jumlah saldo lima dana, tanpa mencampur rekening.</small>
+    </div>
+
+    <div class="content-card">
+      <h3>Aktivitas Terbaru</h3>
+      <div id="recentTransactions"></div>
+    </div>
+  `;
+
+  const recent = [...daftarTransaksi]
+    .sort((a, b) =>
+      new Date(b.transaction_date || b.created_at) -
+      new Date(a.transaction_date || a.created_at)
+    )
+    .slice(0, 8);
+
+  document.getElementById("recentTransactions").innerHTML =
+    recent.length
+      ? recent.map(item => buatItemTransaksi(item)).join("")
+      : '<div class="empty">Belum ada transaksi.</div>';
+}
+
+
+/* =========================
+   NAVIGASI
+========================= */
+
+async function bukaHalaman(halaman) {
+  halamanAktif = halaman;
+
+  document.querySelectorAll(".bottom-item").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.page === halaman
+    );
+  });
+
+  if (halaman === "dashboard") {
+    await tampilkanDashboardUtama();
+  } else if (halaman === "santri") {
+    tampilkanHalamanSantri();
+  } else if (halaman === "transaksi") {
+    tampilkanHalamanTransaksi();
+  } else if (halaman === "laporan") {
+    tampilkanHalamanLaporan();
+  }
+}
+
+/* =========================
+   DATA SANTRI
+========================= */
+
+function tampilkanHalamanSantri() {
+  document.getElementById("pageTitle").textContent = "Data Santri";
+
+  document.getElementById("pageContent").innerHTML = `
+    <div class="content-card">
+      <h3>Tambah Santri Baru</h3>
+
+      <form id="formSantri">
+        <div class="form-group">
+          <label>Nomor Induk Santri (NIS)</label>
+          <input id="nis" required placeholder="Masukkan NIS">
+        </div>
+
+        <div class="form-group">
+          <label>Nama Lengkap</label>
+          <input id="namaSantri" required placeholder="Nama lengkap santri">
+        </div>
+
+        <div class="form-group">
+          <label>Kelas</label>
+          <input id="kelasSantri" required placeholder="Contoh: 1A">
+        </div>
+
+        <div class="form-group">
+          <label>Nama Asrama</label>
+          <input id="kamarSantri" placeholder="Nama asrama">
+        </div>
+
+        <div class="form-group">
+          <label>Nomor WhatsApp Wali</label>
+          <input id="waWali" type="tel" placeholder="08xxxxxxxxxx">
+        </div>
+
+        <button class="primary-btn" type="submit">
+          Simpan Data Santri
+        </button>
+      </form>
+    </div>
+
+    <div class="content-card">
+      <h3>Daftar Santri (${daftarSantri.length})</h3>
+      <div id="daftarSantri"></div>
+    </div>
+  `;
+
+  tampilkanDaftarSantri();
+
+  document.getElementById("formSantri")
+    .addEventListener("submit", simpanSantri);
+}
+
+async function simpanSantri(event) {
+  event.preventDefault();
+
+  const dataSantri = {
+    nis: document.getElementById("nis").value.trim(),
+    nama: document.getElementById("namaSantri").value.trim(),
+    kelas: document.getElementById("kelasSantri").value.trim(),
+    kamar: document.getElementById("kamarSantri").value.trim(),
+    no_wa_wali: document.getElementById("waWali").value.trim(),
+    status: "aktif",
+    created_by: userAktif.id
+  };
+
+  const { error } = await supabaseClient
+    .from("santri")
+    .insert(dataSantri);
+
+  if (error) {
+    pesan("Gagal menyimpan santri: " + error.message, "error");
+    return;
+  }
+
+  pesan("Data santri berhasil disimpan.", "success");
+
+  await muatSemuaData();
+  tampilkanHalamanSantri();
+}
+
+function tampilkanDaftarSantri() {
+  const wadah = document.getElementById("daftarSantri");
+
+  if (!daftarSantri.length) {
+    wadah.innerHTML = '<div class="empty">Belum ada data santri.</div>';
+    return;
+  }
+
+  wadah.innerHTML = daftarSantri.map(santri => `
+    <div class="data-item">
+      <strong>${escapeHTML(santri.nama)}</strong>
+      <small>
+        NIS: ${escapeHTML(santri.nis)}
+        <br>
+        Kelas: ${escapeHTML(santri.kelas)}
+        <br>
+        Asrama: ${escapeHTML(santri.kamar || "-")}
+        <br>
+        WhatsApp Wali: ${escapeHTML(santri.no_wa_wali || "-")}
+      </small>
+    </div>
+  `).join("");
+}
+
+/* =========================
+   TRANSAKSI
+========================= */
+
+function tampilkanHalamanTransaksi() {
+  document.getElementById("pageTitle").textContent = "Transaksi Dana";
+
+  document.getElementById("pageContent").innerHTML = `
+    <div class="content-card">
+      <h3>Top Up Dana Lainnya</h3>
+      <button class="primary-btn" type="button" id="bukaTopUpDana"
+  onclick="document.getElementById('formTopUpDana').hidden = false">
+  ＋ Top Up Dana
+</button>
+
+      <div id="formTopUpDana" hidden style="margin-top:15px">
+        <form id="formTopUpDanaLainnya">
+          <div class="form-group">
+            <label>Pilih Dana</label>
+            <select id="kategoriTopUpLain" required>
+              <option value="tabungan_malang">Tabungan Malang</option>
+              <option value="tabungan_haul_pajada">Tabungan Haul PAJADA</option>
+              <option value="zakat_bangunan">Zakat Bangunan</option>
+              <option value="zakat_mal">Zakat Mal</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Jumlah Top Up (Rp)</label>
+            <input id="jumlahTopUpLain" type="number" min="1" required>
+          </div>
+
+          <div class="form-group">
+            <label>Keterangan</label>
+            <textarea id="keteranganTopUpLain" rows="3"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label>Tanggal</label>
+            <input id="tanggalTopUpLain" type="date"
+              value="${tanggalHariIni()}" required>
+          </div>
+
+          <button class="primary-btn" type="submit">
+            Simpan Top Up
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="content-card">
+      <h3>Catat Transaksi Baru</h3>
+      <form id="formTransaksi">
+        <div class="form-group">
+          <label>Jenis Transaksi</label>
+          <select id="jenisTransaksi" required>
+            <option value="pemasukan">Pemasukan</option>
+            <option value="pengeluaran">Pengeluaran</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Pilih Dana</label>
+          <select id="kategoriDana" required>
+            ${DANA.map(dana => `
+              <option value="${dana.id}">${escapeHTML(dana.nama)}</option>
+            `).join("")}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Santri (opsional)</label>
+          <select id="santriTransaksi">
+            <option value="">Transaksi umum / bukan santri tertentu</option>
+            ${daftarSantri.map(santri => `
+              <option value="${santri.id}">
+                ${escapeHTML(santri.nama)} - ${escapeHTML(santri.nis)}
+              </option>
+            `).join("")}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Jumlah Uang (Rp)</label>
+          <input id="jumlahTransaksi" type="number" min="1" required>
+        </div>
+
+        <div class="form-group">
+          <label>Keterangan</label>
+          <textarea id="keteranganTransaksi" rows="3"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Tanggal Transaksi</label>
+          <input id="tanggalTransaksi" type="date"
+            value="${tanggalHariIni()}" required>
+        </div>
+
+        <button class="primary-btn" type="submit">
+          Simpan Transaksi
+        </button>
+      </form>
+    </div>
+
+    <div class="content-card">
+      <h3>Riwayat Transaksi</h3>
+      <div class="filter-row">
+        <select id="filterDana">
+          <option value="">Semua Dana</option>
+          ${DANA.map(dana => `
+            <option value="${dana.id}">${escapeHTML(dana.nama)}</option>
+          `).join("")}
+        </select>
+
+        <select id="filterJenis">
+          <option value="">Semua Jenis</option>
+          <option value="pemasukan">Pemasukan</option>
+          <option value="pengeluaran">Pengeluaran</option>
+        </select>
+      </div>
+      <div id="riwayatTransaksi"></div>
+    </div>
+  `;
+
+  document.getElementById("formTransaksi")
+    .addEventListener("submit", simpanTransaksi);
+
+  document.getElementById("filterDana")
+    .addEventListener("change", tampilkanRiwayatTransaksi);
+
+  document.getElementById("filterJenis")
+    .addEventListener("change", tampilkanRiwayatTransaksi);
+document.getElementById("bukaTopUpDana").onclick = function() {
+  console.log("TOMBOL TOP UP DIKLIK");
+  const form = document.getElementById("formTopUpDana");
+
+  form.removeAttribute("hidden");
+
+  alert("Tombol Top Up berhasil diklik!");
+};
+
+  document.getElementById("formTopUpDanaLainnya")
+    .addEventListener("submit", simpanTopUpDanaLainnya);
+
+  tampilkanRiwayatTransaksi();
+}
+
+
+function namaDana(kategori) {
+  const dana = DANA.find(item => item.id === kategori);
+  return dana ? dana.nama : kategori;
+}
+function buatItemTransaksi(item) {
+  const masuk = item.transaction_type === "pemasukan";
+
+  return `
+    <div class="data-item">
+      <strong>${escapeHTML(namaDana(item.category))}</strong>
+
+      <small>
+        ${escapeHTML(item.description || "Tanpa keterangan")}
+        <br>
+        ${escapeHTML(item.transaction_date || "-")}
+      </small>
+
+      <div class="${masuk ? "amount-in" : "amount-out"}"
+           style="margin-top:7px">
+        ${masuk ? "+" : "-"} ${rupiah(item.amount)}
+      </div>
+
+      <button
+        type="button"
+        class="danger-btn"
+        style="margin-top:10px;background:#c62828;color:white;padding:9px 14px;border:0;border-radius:7px"
+        onclick="hapusTransaksi('${item.id}')">
+        Hapus Transaksi
+      </button>
+    </div>
+  `;
+}
+
+function tampilkanRiwayatTransaksi() {
+  const wadah = document.getElementById("riwayatTransaksi");
+  if (!wadah) return;
+
+  const filterDana = document.getElementById("filterDana").value;
+  const filterJenis = document.getElementById("filterJenis").value;
+
+  const hasil = daftarTransaksi.filter(item => {
+    const cocokDana = !filterDana || item.category === filterDana;
+    const cocokJenis = !filterJenis || item.transaction_type === filterJenis;
+    return cocokDana && cocokJenis;
+  });
+
+  wadah.innerHTML = hasil.length
+    ? hasil.map(item => buatItemTransaksi(item)).join("")
+    : '<div class="empty">Tidak ada transaksi untuk filter ini.</div>';
+}
+
+function tampilkanHalamanLaporan() {
+  document.getElementById("pageTitle").textContent = "Laporan Dana";
+
+  let isi = "";
+
+  DANA.forEach(dana => {
+    const hasil = hitungDana(dana.id);
+
+    isi += `
+      <div class="content-card">
+        <h3>${escapeHTML(dana.nama)}</h3>
+        <div class="data-item">
+          <small>Total Pemasukan</small>
+          <strong class="amount-in">${rupiah(hasil.pemasukan)}</strong>
+        </div>
+        <div class="data-item">
+          <small>Total Pengeluaran</small>
+          <strong class="amount-out">${rupiah(hasil.pengeluaran)}</strong>
+        </div>
+        <div class="data-item">
+          <small>Saldo Saat Ini</small>
+          <strong>${rupiah(hasil.saldo)}</strong>
+        </div>
+      </div>
+    `;
+  });
+
+  document.getElementById("pageContent").innerHTML = `
+    <div class="content-card">
+      <h3>Ringkasan Laporan</h3>
+      <p class="muted">
+        Setiap dana dihitung secara terpisah.
+        Tidak ada saldo yang digabung atau dipindahkan otomatis.
+      </p>
+    </div>
+    ${isi}
+  `;
+}
+
+/* =========================
+   FITUR DETAIL SALDO SANTRI
+========================= */
+
+// Mengganti tampilan daftar santri dengan tombol detail
+function tampilkanDaftarSantri() {
+  const wadah = document.getElementById("daftarSantri");
+
+  if (!wadah) return;
+
+  if (!daftarSantri.length) {
+    wadah.innerHTML =
+      '<div class="empty">Belum ada data santri.</div>';
+    return;
+  }
+
+  wadah.innerHTML = daftarSantri.map(santri => `
+    <div class="data-item">
+      <strong>${escapeHTML(santri.nama)}</strong>
+      <small>
+        NIS: ${escapeHTML(santri.nis)}
+        <br>
+        Kelas: ${escapeHTML(santri.kelas)}
+        <br>
+        Asrama: ${escapeHTML(santri.kamar || "-")}
+        <br>
+        WhatsApp Wali: ${escapeHTML(santri.no_wa_wali || "-")}
+      </small>
+
+      <button
+        class="primary-btn"
+        type="button"
+        data-detail-santri="${escapeHTML(santri.id)}"
+        style="margin-top:12px"
+      >
+        Lihat Detail Saldo
+      </button>
+    </div>
+  `).join("");
+
+  wadah.querySelectorAll("[data-detail-santri]")
+    .forEach(tombol => {
+      tombol.addEventListener("click", function() {
+        lihatDetailSaldoSantri(this.dataset.detailSantri);
+      });
+    });
+}
+
+// Menghitung dan menampilkan detail saldo
+function lihatDetailSaldoSantri(idSantri) {
+  const santri = daftarSantri.find(
+    item => item.id === idSantri
+  );
+
+  if (!santri) {
+    pesan("Data santri tidak ditemukan.", "error");
+    return;
+  }
+
+  const transaksiSantri = daftarTransaksi.filter(item =>
+    item.santri_id === idSantri &&
+    item.category === "saldo_santri"
+  );
+
+  const pemasukan = transaksiSantri
+    .filter(item => item.transaction_type === "pemasukan")
+    .reduce((total, item) => total + Number(item.amount), 0);
+
+  const pengeluaran = transaksiSantri
+    .filter(item => item.transaction_type === "pengeluaran")
+    .reduce((total, item) => total + Number(item.amount), 0);
+
+  const saldo = pemasukan - pengeluaran;
+
+  document.getElementById("pageTitle").textContent =
+    "Detail Saldo Santri";
+
+  const riwayat = transaksiSantri.length
+    ? transaksiSantri.map(item => {
+        const masuk =
+          item.transaction_type === "pemasukan";
+
+        return `
+          <div class="data-item">
+            <strong>
+              ${masuk ? "Pemasukan" : "Pengeluaran"}
+            </strong>
+            <small>
+              ${escapeHTML(item.description || "-")}
+              <br>
+              Tanggal: ${escapeHTML(item.transaction_date || "-")}
+            </small>
+            <strong class="${masuk ? "amount-in" : "amount-out"}">
+              ${masuk ? "+" : "-"} ${rupiah(item.amount)}
+            </strong>
+          </div>
+        `;
+      }).join("")
+    : '<div class="empty">Belum ada riwayat transaksi santri ini.</div>';
+
+  document.getElementById("pageContent").innerHTML = `
+    <div class="content-card">
+      <h3>${escapeHTML(santri.nama)}</h3>
+      <p>NIS: ${escapeHTML(santri.nis)}</p>
+      <p>Kelas: ${escapeHTML(santri.kelas)}</p>
+      <p>Asrama: ${escapeHTML(santri.kamar || "-")}</p>
+    </div>
+
+    <div class="content-card">
+      <h3>Ringkasan Saldo</h3>
+
+      <div class="data-item">
+        <small>Total Pemasukan</small>
+        <strong class="amount-in">${rupiah(pemasukan)}</strong>
+      </div>
+
+      <div class="data-item">
+        <small>Total Pengeluaran</small>
+        <strong class="amount-out">${rupiah(pengeluaran)}</strong>
+      </div>
+
+      <div class="data-item">
+        <small>Saldo Saat Ini</small>
+        <strong>${rupiah(saldo)}</strong>
+      </div>
+    </div>
+
+    <div class="content-card">
+      <h3>Riwayat Transaksi</h3>
+      ${riwayat}
+    </div>
+
+    <div class="content-card">
+      <button
+        class="primary-btn"
+        id="kembaliDaftarSantri"
+        type="button"
+      >
+        Kembali ke Daftar Santri
+      </button>
+    </div>
+  `;
+
+  document.getElementById("kembaliDaftarSantri")
+    .addEventListener("click", tampilkanHalamanSantri);
+}
+
+/* =========================
+   FITUR TOP UP SALDO SANTRI
+========================= */
+
+function tampilkanFormTopUp(idSantri) {
+  const santri = daftarSantri.find(
+    item => item.id === idSantri
+  );
+
+  if (!santri) {
+    pesan("Santri tidak ditemukan.", "error");
+    return;
+  }
+
+  document.getElementById("pageTitle").textContent =
+    "Top Up Saldo";
+
+  document.getElementById("pageContent").innerHTML = `
+    <div class="content-card">
+      <h3>Top Up Saldo Santri</h3>
+
+      <p><strong>${escapeHTML(santri.nama)}</strong></p>
+      <small>NIS: ${escapeHTML(santri.nis)}</small>
+
+      <form id="formTopUp">
+
+        <div class="form-group">
+          <label>Jumlah Top Up (Rp)</label>
+          <input
+            type="number"
+            id="jumlahTopUp"
+            min="1"
+            required
+            placeholder="Contoh: 100000"
+          >
+        </div>
+
+        <div class="form-group">
+          <label>Keterangan</label>
+          <input
+            type="text"
+            id="keteranganTopUp"
+            required
+            placeholder="Contoh: Kiriman wali santri"
+          >
+        </div>
+
+        <div class="form-group">
+          <label>Tanggal</label>
+          <input
+            type="date"
+            id="tanggalTopUp"
+            required
+            value="${new Date().toISOString().slice(0,10)}"
+          >
+        </div>
+
+        <button class="primary-btn" type="submit">
+          Simpan Top Up
+        </button>
+
+      </form>
+
+      <button
+        class="primary-btn"
+        id="batalTopUp"
+        type="button"
+        style="margin-top:10px"
+      >
+        Kembali
+      </button>
+    </div>
+  `;
+
+  document.getElementById("formTopUp")
+    .addEventListener("submit", function(event) {
+      simpanTopUp(event, idSantri);
+    });
+
+  document.getElementById("batalTopUp")
+    .addEventListener("click", function() {
+      lihatDetailSaldoSantri(idSantri);
+    });
+}
+
+async function simpanTopUp(event, idSantri) {
+  event.preventDefault();
+
+  const jumlah = Number(
+    document.getElementById("jumlahTopUp").value
+  );
+
+  if (!Number.isFinite(jumlah) || jumlah <= 0) {
+    pesan("Jumlah top up tidak valid.", "error");
+    return;
+  }
+
+  const dataTopUp = {
+    santri_id: idSantri,
+    transaction_type: "pemasukan",
+    category: "saldo_santri",
+    description:
+      document.getElementById("keteranganTopUp").value.trim(),
+    amount: jumlah,
+    affects_balance: true,
+    transaction_date:
+      document.getElementById("tanggalTopUp").value,
+    created_by: userAktif.id
+  };
+
+  const { error } = await supabaseClient
+    .from("transactions")
+    .insert(dataTopUp);
+
+  if (error) {
+    pesan("Gagal top up: " + error.message, "error");
+    return;
+  }
+
+  pesan("Top up berhasil disimpan.", "success");
+
+  await muatSemuaData();
+  lihatDetailSaldoSantri(idSantri);
+}
+
+/* =========================
+   TOMBOL TOP UP DI DETAIL SANTRI
+========================= */
+
+const fungsiDetailLama = lihatDetailSaldoSantri;
+
+lihatDetailSaldoSantri = function(idSantri) {
+  fungsiDetailLama(idSantri);
+
+  const wadah = document.getElementById("pageContent");
+
+  if (!wadah) return;
+
+  const tombol = document.createElement("button");
+
+  tombol.className = "primary-btn";
+  tombol.type = "button";
+  tombol.textContent = "＋ Top Up Saldo Santri";
+  tombol.style.marginTop = "10px";
+
+  tombol.addEventListener("click", function() {
+    tampilkanFormTopUp(idSantri);
+  });
+
+  const kartu = wadah.querySelector(".content-card");
+
+  if (kartu) {
+    kartu.appendChild(tombol);
+  }
+};
+
+/* =========================
+   PENCARIAN SANTRI BERDASARKAN NAMA
+========================= */
+
+const tampilkanDaftarSantriLama = tampilkanDaftarSantri;
+
+tampilkanDaftarSantri = function() {
+  const wadah = document.getElementById("daftarSantri");
+
+  if (!wadah) return;
+
+  wadah.innerHTML = `
+    <input
+      type="text"
+      id="cariNamaSantri"
+      placeholder="Cari nama santri..."
+      style="width:100%;margin-bottom:12px"
+    >
+
+    <div id="hasilCariSantri"></div>
+  `;
+
+  const input = document.getElementById("cariNamaSantri");
+
+  function tampilkanHasil() {
+    const kata = input.value.trim().toLowerCase();
+
+    const hasil = daftarSantri.filter(santri =>
+      (santri.nama || "").toLowerCase().includes(kata)
+    );
+
+    const hasilWadah = document.getElementById("hasilCariSantri");
+
+    hasilWadah.innerHTML = hasil.length
+      ? hasil.map(santri => `
+          <div class="data-item">
+            <strong>${escapeHTML(santri.nama)}</strong>
+            <small>
+              NIS: ${escapeHTML(santri.nis)}
+              <br>
+              Kelas: ${escapeHTML(santri.kelas)}
+              <br>
+              Asrama: ${escapeHTML(santri.kamar || "-")}
+            </small>
+
+            <button
+              class="primary-btn"
+              type="button"
+              data-detail-santri="${escapeHTML(santri.id)}"
+              style="margin-top:12px"
+            >
+              Lihat Detail Saldo
+            </button>
+          </div>
+        `).join("")
+      : '<div class="empty">Nama santri tidak ditemukan.</div>';
+
+    hasilWadah.querySelectorAll("[data-detail-santri]")
+      .forEach(tombol => {
+        tombol.addEventListener("click", function() {
+          lihatDetailSaldoSantri(this.dataset.detailSantri);
+        });
+      });
+  }
+
+  input.addEventListener("input", tampilkanHasil);
+
+  tampilkanHasil();
+};
+// ==============================
+// FITUR HAPUS TRANSAKSI
+// ==============================
+
+async function hapusTransaksi(id) {
+  const yakin = confirm("Yakin ingin menghapus transaksi ini?");
+  if (!yakin) return;
+
+  const { data, error } = await supabaseClient
+    .from("transactions")
+    .delete()
+    .eq("id", id)
+    .select("id");
+
+  if (error) {
+    alert("Gagal menghapus: " + error.message);
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    alert("Transaksi tidak terhapus. Periksa izin DELETE dan kebijakan RLS.");
+    return;
+  }
+
+  await muatSemuaData();
+
+  tampilkanRiwayatTransaksi();
+
+  if (typeof tampilkanDashboardUtama === "function") {
+    await tampilkanDashboardUtama();
+  }
+
+  alert("Transaksi berhasil dihapus permanen.");
+}
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then(function () {
+        console.log("PWA SSP PAJADA aktif!");
+      })
+      .catch(function (error) {
+        console.error("PWA gagal:", error);
+      });
+  });
+}
+
+async function simpanTopUpDanaLainnya(event) {
+  alert("Fungsi simpan Top Up terpanggil!");
+  event.preventDefault();
+
+  const kategori = document.getElementById("kategoriTopUpLain").value;
+  const jumlah = Number(document.getElementById("jumlahTopUpLain").value);
+
+  const kategoriValid = [
+    "tabungan_malang",
+    "tabungan_haul_pajada",
+    "zakat_bangunan",
+    "zakat_mal"
+  ];
+
+  if (!kategoriValid.includes(kategori)) {
+    pesan("Kategori dana tidak valid.", "error");
+    return;
+  }
+
+  if (!Number.isFinite(jumlah) || jumlah <= 0) {
+    pesan("Jumlah top up tidak valid.", "error");
+    return;
+  }
+
+  const dataTopUp = {
+    santri_id: null,
+    transaction_type: "pemasukan",
+    category: kategori,
+    description:
+      document.getElementById("keteranganTopUpLain").value.trim() ||
+      "Top Up Dana",
+    amount: jumlah,
+    affects_balance: true,
+    transaction_date:
+      document.getElementById("tanggalTopUpLain").value,
+    created_by: userAktif.id
+  };
+
+  const { error } = await supabaseClient
+    .from("transactions")
+    .insert(dataTopUp);
+
+  if (error) {
+    pesan("Gagal top up: " + error.message, "error");
+    return;
+  }
+
+  pesan("Top Up berhasil disimpan.", "success");
+
+  await muatSemuaData();
+  tampilkanHalamanTransaksi();
+}

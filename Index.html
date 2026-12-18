@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Al Barkah - Aneka Kue - Kasir</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#9d174d">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+body{background:#fdf2f8;padding:12px}
+.header{background:#9d174d;color:#fff;padding:16px;border-radius:14px;display:flex;justify-content:space-between;align-items:center}
+.header h1{font-size:18px}
+.header span{font-size:12px;background:#fbcfe8;color:#500724;padding:5px 11px;border-radius:20px;font-weight:bold}
+.install-bar{background:#111827;color:#fff;padding:12px 14px;border-radius:12px;margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.install-bar b{font-size:14px}
+.install-bar p{font-size:12px;opacity:.8}
+.btn-install{background:#db2777;color:#fff;border:none;padding:10px 16px;border-radius:20px;font-weight:bold;cursor:pointer;white-space:nowrap}
+.wrap{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+@media(min-width:800px){.wrap{grid-template-columns:1.6fr 1fr}}
+.card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);border:1px solid #fbcfe8}
+h3{font-size:15px;margin-bottom:10px}
+.kategori{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.kat{padding:8px 14px;border-radius:20px;border:1px solid #fbcfe8;background:#fdf2f8;cursor:pointer;font-size:13px;font-weight:600}
+.kat.active{background:#db2777;color:#fff;border-color:#db2777}
+.produk{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(min-width:500px){.produk{grid-template-columns:1fr 1fr 1fr}}
+.item{border:1px solid #fbcfe8;border-radius:12px;overflow:hidden;cursor:pointer;text-align:left;background:#fff;padding:0}
+.item:active{transform:scale(.97)}
+.item img{width:100%;height:110px;object-fit:cover;display:block}
+.item .isi{padding:10px}
+.item b{font-size:13px;display:block;line-height:1.3;min-height:34px}
+.item small{color:#9d174d;font-size:11px;font-weight:700}
+.item .harga{color:#db2777;font-weight:800;margin-top:4px;font-size:15px}
+input{width:100%;padding:11px;border:1px solid #fbcfe8;border-radius:10px;margin-bottom:8px;font-size:14px;outline:none}
+.btn{width:100%;padding:12px;border:none;border-radius:10px;font-weight:bold;cursor:pointer;font-size:14px}
+.btn-tambah{background:#9d174d;color:#fff}
+.btn-bayar{background:#16a34a;color:#fff;margin-top:10px;font-size:16px}
+.btn-hapus{background:#fee2e2;color:#dc2626;padding:6px 10px;border-radius:8px;border:none;cursor:pointer}
+.cart-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #fdf2f8;gap:8px}
+.cart-item img{width:50px;height:50px;object-fit:cover;border-radius:8px}
+.qty{display:flex;gap:6px;align-items:center;margin-top:4px}
+.qty button{width:28px;height:28px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;font-weight:bold}
+.total-row{display:flex;justify-content:space-between;margin:6px 0;font-size:14px}
+.total-row.big{font-size:19px;font-weight:800;border-top:1px dashed #ddd;padding-top:10px}
+.bayar-box{background:#fdf2f8;padding:12px;border-radius:12px;margin-top:10px}
+.struk{display:none;background:#fff;padding:16px;border-radius:12px;margin-top:12px;font-family:monospace;font-size:13px;white-space:pre-wrap}
+@media print{body *{visibility:hidden}.struk,.struk *{visibility:visible}.struk{display:block;position:absolute;left:0;top:0;width:100%}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div><h1>🍰 AL BARKAH</h1><div style="font-size:12px;opacity:.8">Aneka Kue • Kue Basah Pasar • Kue Kering • Camilan</div></div>
+  <span id="tgl"></span>
+</div>
+
+<div class="install-bar" id="installBar" style="display:none">
+  <div><b>📱 Install Aplikasi Al Barkah</b><p>Biar kayak aplikasi beneran, tanpa buka Chrome</p></div>
+  <button class="btn-install" id="btnInstall">Install</button>
+</div>
+
+<div class="wrap">
+  <div class="card">
+    <h3>🍩 Pilih Kue / Camilan</h3>
+    <input id="cari" placeholder="🔍 Cari... contoh: klepon, serabi" oninput="tampilProduk()">
+    <div class="kategori" id="kategori"></div>
+    <div class="produk" id="listProduk"></div>
+    <hr style="margin:14px 0;border:none;border-top:1px solid #fbcfe8">
+    <h3>➕ Tambah Produk Baru + Foto</h3>
+    <input id="namaBaru" placeholder="Nama produk">
+    <input id="hargaBaru" type="number" placeholder="Harga, contoh: 3000">
+    <input id="katBaru" placeholder="Kategori: Kue Basah / Kue Kering / Camilan">
+    <input id="gambarBaru" placeholder="Link foto dari Catbox">
+    <button class="btn btn-tambah" onclick="tambahProduk()">+ Tambah Produk</button>
+  </div>
+
+  <div class="card">
+    <h3>🛒 Keranjang</h3>
+    <div id="keranjang"></div>
+    <div id="totalArea"></div>
+    <div class="bayar-box">
+      <label style="font-size:13px">Uang Pembeli (Rp)</label>
+      <input id="uang" type="number" placeholder="Contoh: 50000" oninput="hitung()">
+      <div class="total-row"><span>Kembalian</span><b id="kembalian">Rp 0</b></div>
+      <button class="btn btn-bayar" onclick="bayar()">💰 BAYAR & CETAK STRUK</button>
+      <button class="btn" style="background:#fff;margin-top:8px;border:1px solid #ddd" onclick="batal()">Batalkan</button>
+    </div>
+    <div style="margin-top:12px;background:#f0fdf4;padding:10px;border-radius:10px;font-size:12px;color:#166534">💡 <b>Omset Hari Ini:</b> <span id="omset">Rp 0</span> • <span id="jmlTransaksi">0</span> transaksi</div>
+  </div>
+</div>
+
+<div class="struk" id="struk"></div>
+
+<script>
+const NAMA_TOKO = "AL BARKAH - ANEKA KUE";
+
+// ===== V5 - UDAH DIBENERIN SEMUA - FOTO SESUAI NAMA =====
+let produk = [
+  // KUE BASAH PASAR
+  {nama:'Klepon Gula Merah / 5 pcs', harga:8000, kat:'Kue Basah', img:'https://cdn.8mediatech.com/gambar/99599743484-rekomendasi_4_camilan_tradisional_indonesia_yang_lezat_dengan_gula_merah.jpg'},
+  {nama:'Onde-Onde Wijen / pcs', harga:3000, kat:'Kue Basah', img:'https://cdn.orderhero.id/users/6a5248d1b0a1250790db6d51/landing-gallery/2026/08/12/a3464869f8a90078679101e6.webp'},
+  {nama:'Dadar Gulung Kelapa / pcs', harga:3000, kat:'Kue Basah', img:'https://blessedbeyondwords.com/wp-content/uploads/2025/03/Dadar-Gulung.jpg'},
+  {nama:'Lemper Ayam / pcs', harga:4000, kat:'Kue Basah', img:'https://down-id.img.susercontent.com/file/id-11134207-822wo-mnpq5g1fm0p440'},
+  {nama:'Risoles Mayo / pcs', harga:4000, kat:'Kue Basah', img:'https://www.frisianflag.com/storage/app/media/uploaded-files/mayo-sosis-telur.jpg'},
+  {nama:'Kue Lumpur Surga / cup', harga:5000, kat:'Kue Basah', img:'https://everpro.id/wp-content/uploads/2024/02/066304200_1607669873-kue_lumpur_surga.webp'},
+  {nama:'Serabi Santan / pcs', harga:4000, kat:'Kue Basah', img:'https://static.cdntap.com/tap-assets-prod/wp-content/uploads/sites/24/2021/08/serabi-indonesian-pancake_8595-9394.jpg?width=450&quality=90'},
+  {nama:'Nagasari Pisang / pcs', harga:4000, kat:'Kue Basah', img:'https://bentogroup.co.id/wp-content/uploads/2026/07/040491100_1784109021-ChatGPT_Image_Jul_15__2026__04_49_53_PM-750x375.jpg'},
+  {nama:'Wajik Ketan Gula Merah / potong', harga:4000, kat:'Kue Basah', img:'https://cdn.orderhero.id/users/6a5248d1b0a1250790db6d51/landing-gallery/2026/08/12/74c1c9a423d9b197b7876eb6.webp'},
+  {nama:'Getuk Lindri Singkong / pcs', harga:3000, kat:'Kue Basah', img:'https://asset-a.grid.id/crop/0x0:0x0/700x465/photo/2018/12/21/1509136869.jpg'},
+  {nama:'Kue Lapis Pelangi / potong', harga:4000, kat:'Kue Basah', img:'https://plcl.me/images/vZbdc.png'},
+  {nama:'Bolu Kukus Mekar / pcs', harga:3000, kat:'Kue Basah', img:'https://crm.interflour.com/upload/landing/664/kyt5outvw13b2uywoobthdxniu0gwvag/bolu_kukus_1x.png'},
+  {nama:'Putu Ayu Kelapa / pcs', harga:3000, kat:'Kue Basah', img:'https://www.wowkeren.com/display/images/photo/2021/02/04/00351103s5.jpg'},
+  {nama:'Kue Apem Putih / pcs', harga:3000, kat:'Kue Basah', img:'https://assets.espos.id/images/2022/12/apem--560x348.jpg'},
+  {nama:'Brownies Coklat / potong', harga:5000, kat:'Kue Basah', img:'http://ulyabi.netlify.app/images/products/brownies_potong.jpeg'},
+  {nama:'Bolu Pandan / potong', harga:5000, kat:'Kue Basah', img:'https://img-global.cpcdn.com/recipes/2852ac605c55006d/751x532cq70/bolu-pandan-panggang-foto-resep-utama.jpg'},
+  // KUE KERING
+  {nama:'Nastar Keju / toples 250g', harga:35000, kat:'Kue Kering', img:'https://down-id.img.susercontent.com/file/id-11134207-8224p-mkm3owgjgmbmbf'},
+  {nama:'Kastengel / toples 250g', harga:35000, kat:'Kue Kering', img:'https://global-blog.cpcdn.com/id/2026/02/premium-kastengels-edam-foto-resep-utama.jpg'},
+  {nama:'Putri Salju / toples 250g', harga:30000, kat:'Kue Kering', img:'https://sickcritic.com/wp-content/uploads/2026/03/putri-salju-lumer-662x335.jpg'},
+  {nama:'Choco Chip Cookies / toples', harga:30000, kat:'Kue Kering', img:'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?w=400&q=80'},
+  // CAMILAN
+  {nama:'Basreng Pedas Daun Jeruk 100g', harga:12000, kat:'Camilan', img:'https://down-id.img.susercontent.com/file/id-11134207-7r98w-luz74sahmpf8eb'},
+  {nama:'Makaroni Pedas 100g', harga:10000, kat:'Camilan', img:'https://p16-oec-va.ibyteimg.com/tos-maliva-i-o3syd03w52-us/a856a025398e4a64b5ac455731498f22~tplv-o3syd03w52-resize-jpeg:800:800.jpeg'},
+  {nama:'Keripik Singkong Balado 150g', harga:15000, kat:'Camilan', img:'https://p16-oec-va.ibyteimg.com/tos-maliva-i-o3syd03w52-us/e2f5b98ad16b4c01a999c440e297ba30~tplv-o3syd03w52-origin-jpeg.jpeg'},
+  {nama:'Keripik Pisang Coklat 150g', harga:15000, kat:'Camilan', img:'https://down-sg.img.susercontent.com/file/id-11134207-81zto-mrrms1bdf1tw00@resize_w1920_nl.webp'},
+  {nama:'Seblak Kering Pedas 100g', harga:13000, kat:'Camilan', img:'https://www.snackmalang.com/wp-content/uploads/2026/07/seblak-kering-pedas-renyah-2026-resep-ide-jual-1.webp'},
+  {nama:'Usus Crispy Pedas 100g', harga:15000, kat:'Camilan', img:'https://down-id.img.susercontent.com/file/id-11134207-81ztp-me6dbedyvvnnac@resize_w1920_nl.webp'},
+  {nama:'Kacang Bawang 200g', harga:18000, kat:'Camilan', img:'https://cdn-brilio-net.akamaized.net/webp/news/2022/08/15/235311/1813806-cara-membuat-kacang-bawang.jpg'},
+];
+
+let cart = [];
+let katAktif = 'Semua';
+let omset = parseInt(localStorage.getItem('omset_V5_'+NAMA_TOKO)||0);
+let jmlTrans = parseInt(localStorage.getItem('trans_V5_'+NAMA_TOKO)||0);
+function simpan(){ localStorage.setItem('produk_V5_' + NAMA_TOKO, JSON.stringify(produk)); }
+function rupiah(n){ return 'Rp ' + n.toLocaleString('id-ID'); }
+function updateOmset(){ document.getElementById('omset').innerText = rupiah(omset); document.getElementById('jmlTransaksi').innerText = jmlTrans; }
+function tampilKat(){
+  let kats = ['Semua', ...new Set(produk.map(p=>p.kat))];
+  document.getElementById('kategori').innerHTML = kats.map(k=>`<button class="kat ${k==katAktif?'active':''}" onclick="pilihKat('${k}')">${k}</button>`).join('');
+}
+function pilihKat(k){ katAktif=k; tampilKat(); tampilProduk(); }
+function tampilProduk(){
+  let q = document.getElementById('cari').value.toLowerCase();
+  let html='';
+  produk.forEach((p,i)=>{
+    if((katAktif=='Semua'||p.kat==katAktif) && p.nama.toLowerCase().includes(q)){
+      html += `<button class="item" onclick="tambahKeCart(${i})"><img src="${p.img}" onerror="this.src='https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=400&q=80'"><div class="isi"><small>${p.kat.toUpperCase()}</small><b>${p.nama}</b><div class="harga">${rupiah(p.harga)}</div><div style="font-size:11px;color:#dc2626;margin-top:6px" onclick="event.stopPropagation();hapusProduk(${i})">🗑 Hapus</div></div></button>`;
+    }
+  });
+  document.getElementById('listProduk').innerHTML = html || '<p>Ga ketemu, Min.</p>';
+}
+function tambahProduk(){
+  let n=document.getElementById('namaBaru').value;
+  let h=parseInt(document.getElementById('hargaBaru').value);
+  let k=document.getElementById('katBaru').value||'Kue Basah';
+  let g=document.getElementById('gambarBaru').value||'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=400&q=80';
+  if(!n||!h) return alert('Isi nama & harga dulu, Min!');
+  produk.push({nama:n,harga:h,kat:k,img:g}); simpan(); tampilKat(); tampilProduk();
+  document.getElementById('namaBaru').value=''; document.getElementById('hargaBaru').value=''; document.getElementById('katBaru').value=''; document.getElementById('gambarBaru').value='';
+}
+function hapusProduk(i){ if(confirm('Hapus '+produk[i].nama+'?')){ produk.splice(i,1); simpan(); tampilKat(); tampilProduk(); } }
+function tambahKeCart(i){
+  let p=produk[i]; let ada=cart.find(c=>c.nama===p.nama);
+  if(ada) ada.qty++; else cart.push({nama:p.nama,harga:p.harga,qty:1,img:p.img});
+  tampilCart();
+}
+function ubahQty(idx,d){ cart[idx].qty+=d; if(cart[idx].qty<=0) cart.splice(idx,1); tampilCart(); }
+function tampilCart(){
+  let html=''; let total=0;
+  cart.forEach((c,i)=>{
+    let sub=c.harga*c.qty; total+=sub;
+    html+=`<div class="cart-item"><img src="${c.img}"><div style="flex:1"><b style="font-size:13px">${c.nama}</b><div style="font-size:12px;color:#666">${rupiah(c.harga)} x ${c.qty} = ${rupiah(sub)}</div><div class="qty"><button onclick="ubahQty(${i},-1)">-</button><span>${c.qty}</span><button onclick="ubahQty(${i},1)">+</button></div></div><button class="btn-hapus" onclick="ubahQty(${i},-${c.qty})">X</button></div>`;
+  });
+  document.getElementById('keranjang').innerHTML = html || '<p style="color:#888;font-size:13px">Belum ada barang.</p>';
+  document.getElementById('totalArea').innerHTML = `<div class="total-row big"><span>Total</span><span>${rupiah(total)}</span></div>`;
+  document.getElementById('totalArea').dataset.total = total;
+  hitung();
+}
+function hitung(){
+  let total=parseInt(document.getElementById('totalArea').dataset.total||0);
+  let uang=parseInt(document.getElementById('uang').value||0);
+  document.getElementById('kembalian').innerText = rupiah(Math.max(0,uang-total));
+}
+function bayar(){
+  let total=parseInt(document.getElementById('totalArea').dataset.total||0);
+  let uang=parseInt(document.getElementById('uang').value||0);
+  if(cart.length==0) return alert('Keranjang masih kosong, Min!');
+  if(uang<total) return alert('Uang kurang! Kurang '+rupiah(total-uang));
+  let kembali=uang-total;
+  omset+=total; jmlTrans++;
+  localStorage.setItem('omset_V5_'+NAMA_TOKO,omset); localStorage.setItem('trans_V5_'+NAMA_TOKO,jmlTrans); updateOmset();
+  let isi=`   🍰 ${NAMA_TOKO} 🍰\n  ==========================\n  ${new Date().toLocaleString('id-ID')}\n  --------------------------\n`;
+  cart.forEach(c=>{ isi+=`  ${c.nama}\n  ${c.qty} x ${c.harga.toLocaleString()} = ${(c.qty*c.harga).toLocaleString()}\n`; });
+  isi+=`  --------------------------\n  TOTAL     : ${total.toLocaleString()}\n  BAYAR     : ${uang.toLocaleString()}\n  KEMBALIAN : ${kembali.toLocaleString()}\n  ==========================\n  Makasih udah jajan di Al Barkah! 😋\n`;
+  let s=document.getElementById('struk'); s.innerText=isi; s.style.display='block';
+  alert('Berhasil! Kembalian: '+rupiah(kembali));
+  window.print();
+  cart=[]; document.getElementById('uang').value=''; tampilCart(); s.style.display='none';
+}
+function batal(){ cart=[]; document.getElementById('uang').value=''; tampilCart(); }
+document.getElementById('tgl').innerText = new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+tampilKat(); tampilProduk(); tampilCart(); updateOmset();
+
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBar').style.display = 'flex';
+});
+document.getElementById('btnInstall').addEventListener('click', async ()=>{
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    let hasil = await deferredPrompt.userChoice;
+    if(hasil.outcome === 'accepted'){ document.getElementById('installBar').style.display='none'; }
+    deferredPrompt = null;
+  } else {
+    alert('Di HP lu, pencet titik 3 di Chrome -> Tambahkan ke Layar Utama ya, Min!');
+  }
+});
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
